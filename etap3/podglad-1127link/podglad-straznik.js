@@ -21,6 +21,6 @@
     if(t.parentNode&&t.parentNode.tagName==='PICTURE') t.parentNode.querySelectorAll('source').forEach(function(s){s.remove();});
     t.removeAttribute('srcset'); t.src=LIVE+inside(u);
   },true);
-  function bar(){ var d=document.createElement('div'); d.textContent='PODGL\u0104D (to nie jest strona na \u017cywo)'; d.style.cssText='position:fixed;left:8px;top:50%;transform:rotate(-90deg) translateX(-50%);transform-origin:left top;z-index:99999;background:#C9A96E;color:#1a1a1a;font:600 11px sans-serif;padding:3px 8px;pointer-events:none;opacity:.85'; document.body.appendChild(d); }
+  function bar(){ var d=document.createElement('div'); d.textContent='PODGL\u0104D (to nie jest strona na \u017cywo)'; d.style.cssText='position:fixed;left:50%;top:0;transform:translateX(-50%);white-space:nowrap;z-index:99999;background:#C9A96E;color:#1a1a1a;font:600 10px sans-serif;padding:2px 8px;border-radius:0 0 6px 6px;pointer-events:none;opacity:.85'; document.body.appendChild(d); }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bar); else bar();
 })();
