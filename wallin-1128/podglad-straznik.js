@@ -1,6 +1,6 @@
 /* straznik podgladu (generowany) */
 (function(){
-  var me=document.currentScript, BASE=new URL('./',me.src), LIVE='https://dbmeble.pl/', PAGES=["producenci/profim/soft-seating/systemy-modulowe/wallin/"], PDFS=[];
+  var me=document.currentScript, BASE=new URL('./',me.src), LIVE='https://dbmeble.pl/', PAGES=["producenci/profim/soft-seating/systemy-modulowe/wallin/"], PDFS=["files/_mat_profim_store/wall-in-instrukcja-montazu.pdf","files/_mat_profim_store/wall-in-mediaport.pdf","files/_mat_profim_store/profim-wzornik-tkanin-2026.pdf","files/_mat_profim_store/profim-standard-colour-card-2026.pdf"];
   var MSG='PODGL\u0104D: formularz nie wysy\u0142a wiadomo\u015bci. Na stronie dbmeble.pl wy\u015ble.';
   var of=window.fetch;
   window.fetch=function(u,o){ if(String(u&&u.url||u).indexOf('kontakt.php')>-1){ alert(MSG); return Promise.reject(new Error('podglad')); } return of.apply(this,arguments); };
