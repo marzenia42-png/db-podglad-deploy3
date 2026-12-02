@@ -30,7 +30,7 @@
   var PE_UI = {};
   function uiSet(cfg) { PE_UI = (cfg && cfg.ui && typeof cfg.ui === "object") ? cfg.ui : {}; }
   function uiT(key, fb) { var v = PE_UI[key]; return (v != null && String(v).trim() !== "") ? v : (fb != null ? fb : key); }
-  var SEG_LABEL = { managerski: "Managerski", pracowniczy: "Pracowniczy", gabinetowy: "Gabinetowy", audytoryjny: "Audytoryjny", barowy: "Barowy", hoker: "Hoker" };
+  var SEG_LABEL = { managerski: "Managerski", pracowniczy: "Pracowniczy", konferencyjny: "Konferencyjny", gabinetowy: "Gabinetowy", audytoryjny: "Audytoryjny", barowy: "Barowy", hoker: "Hoker" };
   var ARCH_LABEL = { "krzeslo-obrotowe": "Krzesło obrotowe", "krzeslo-konferencyjne-stale": "Krzesło konferencyjne", "krzeslo-konferencyjne": "Krzesło konferencyjne", "soft-seating-stacjonarny": "Soft seating", "soft-seating-modulowy": "Soft seating modułowy", "stol-biurko": "Stół", "stolik-kawowy": "Stolik kawowy", "pufa": "Pufa", "hoker": "Hoker", "budka-akustyczna": "Budka akustyczna", "panel": "Panel akustyczny", "regal": "Regał" };
   var PODKAT_SEG = { menadzerskie: "managerski", pracownicze: "pracowniczy", gabinetowe: "gabinetowy", audytoryjne: "audytoryjny", barowe: "barowy", hokery: "hoker" };
   function varSeg(v) { return (v && v.atrybuty_porownania && v.atrybuty_porownania.segment && v.atrybuty_porownania.segment.wartosc) || null; }
@@ -87,7 +87,7 @@
     // (Echo: g1/g3/g4 w zdjecia.lista KAŻDEGO ETF) musi być tagowane KAŻDYM wariantem grupy — globalny seen gubił je z wariantów 2+.
     const push = (src, war, rola) => { const w = String(war || "").toUpperCase(), key = src + "|" + w; if (src && !seen.has(key)) { seen.add(key); out.push({ src: src, wariant: w, rola: String(rola || "").toLowerCase() }); } };
     (data.warianty || []).forEach(w => resolveImages(w, cfg).forEach(s => push(s, w.kod, "")));
-    if (Array.isArray(data.galeria)) data.galeria.forEach(g => { if (/\.(webp|jpe?g|png)$/i.test(g.plik || "")) push(cfg.imageBase + g.plik, g.wariant, g.rola); });
+    if (Array.isArray(data.galeria)) data.galeria.forEach(g => { if (/\.(webp|jpe?g|png)$/i.test(g.plik || "")) push(cfg.imageBase + g.plik, g.kazdy ? "" : g.wariant, g.rola); });   // 1126c2: g.kazdy = zdjecie kolekcji w galerii KAZDEGO wariantu (opt-in; w danych wariant=wspoln)
     return out;
   }
 
@@ -165,6 +165,17 @@
       "additionalProperty": Object.keys(spec).filter(k => spec[k] && spec[k].wartosc && spec[k].verified)
         .map(k => ({ "@type": "PropertyValue", "name": k, "value": Array.isArray(spec[k].wartosc) ? spec[k].wartosc.join(", ") : spec[k].wartosc }))
     };
+    // Offer/AggregateOffer (ZAD 1128ceny-profim): price = netto z cennika, tylko karty cena_format:"od". Bez kwot w złotych w opisie (bramka cena_clean).
+    if (isCenaOd(data)) {
+      const _of = (data.warianty || []).map(x => ({ x: x, p: lkPrice(data, x) })).filter(o => o.p);
+      if (_of.length) {
+        const _d = "Kwota netto, bez VAT 23%; " + (isCenaOdNetto(data) ? "najniższa cena wariantu, " + CENA_TK_NOTA + " i wersji" : CENA_OD_NOTA) + ".";
+        const _n = _of.map(o => o.p.net);
+        ld.offers = { "@type": "AggregateOffer", "priceCurrency": "PLN", "lowPrice": Math.min.apply(null, _n), "highPrice": Math.max.apply(null, _n), "offerCount": _of.length, "description": _d,
+          "offers": _of.map(o => ({ "@type": "Offer", "sku": o.x.kod, "name": o.x.nazwa, "price": o.p.net, "priceCurrency": "PLN", "description": _d, "url": canon,
+            "priceSpecification": { "@type": "UnitPriceSpecification", "price": o.p.net, "priceCurrency": "PLN", "valueAddedTaxIncluded": false } })) };
+      }
+    }
     // Gwarancja do danych strukturalnych — WYŁĄCZNIE z pola karty (Dario 21.09). Brak pola = brak additionalProperty.
     { const _gwar = warrantyText(data); if (_gwar) ld.additionalProperty.push({ "@type": "PropertyValue", "name": "Gwarancja", "value": _gwar }); }
     // BreadcrumbList (#2/#5)
@@ -635,7 +646,7 @@
     }) });
     // KANON zakladek (Dario 12.10): Cechy kolekcji · Dane techniczne · Wymiary · Wzornik · Akcesoria · Materiały do pobrania · FAQ · Wideo. Reorder 12.10: Dane techniczne PRZED Wymiary.
     // Dane techniczne (Dario 12.10): tabela spec (specRows: waga/materialy/kolory/certyfikaty/projektant) + card.dane_techniczne. Pusta (oba) -> odfiltrowana.
-    tabs.push({ id: "dane", label: uiT("tab.dane", "Dane techniczne"), html: safe("Dane techniczne", () => { const _sp = specRows(v.specyfikacja, data.producent); const _wk = v.specyfikacja && v.specyfikacja.waga_kg; const _hasWaga = !!(_wk && _wk.wartosc != null && String(_wk.wartosc).trim() !== ""); const _dt = daneTechniczneHtml(data, _hasWaga); return `${_sp ? `<div class="pe-spec">${_sp}</div>` : ""}${_dt || ""}`; }) });
+    tabs.push({ id: "dane", label: uiT("tab.dane", "Dane techniczne"), html: safe("Dane techniczne", () => { const _sp = specRows(v.specyfikacja, data.producent); const _wk = v.specyfikacja && v.specyfikacja.waga_kg; const _hasWaga = !!(_wk && _wk.wartosc != null && String(_wk.wartosc).trim() !== ""); const _dt = daneTechniczneHtml(data, _hasWaga); return `${_sp ? `<div class="pe-spec">${_sp}</div>` : ""}${_dt || ""}${opcjePlatneHtml(data, v)}`; }) });
     // Wymiary (Dario 12.10 + z32 BETI): TYLKO rysunki z wymiarami (wymiaryCards). Brak rysunkow -> zakladka UKRYTA (ZERO zaslepki publicznej „na zapytanie"; zero wyjatkow w gate_final). Slug karty z luka -> LISTA_LUK_WYMIARY.md (raport builda). Spec w Dane techniczne.
     tabs.push({ id: "opis", label: uiT("tab.wymiary", "Wymiary"), html: safe("Wymiary", () => wymiaryCards(data, base, null) || "") });
     const _fab = ((data.warstwa2_wzornik && data.warstwa2_wzornik.grupy_cenowe) || []).length;
@@ -691,6 +702,9 @@
     var k = String((v && v.kod) || "").toUpperCase();
     return !!(gimgs && gimgs.some(function (g) { return g.wariant === k; }));
   }
+  // Dario 1127fix2 — WYJĄTEK od 03.11d TYLKO gdy jawnie wpisane: `zdjecie_zastepcze` na wariancie (bare nazwa pliku).
+  // Wariant bez własnego packshotu, ale z wpisanym zdjęciem zastępczym (najbliższe wizualnie u producenta) → pokazujemy je zamiast placeholderu „wkrótce", z podpisem „Zdjęcie poglądowe" (nie wprowadza w błąd). Brak pola = zachowanie 03.11d bez zmian.
+  function _varSub(v) { return (v && typeof v.zdjecie_zastepcze === "string" && v.zdjecie_zastepcze.trim()) ? v.zdjecie_zastepcze.trim() : null; }
   // Czy KARTA ma zdjęcia per-wariant (lista[0] lub galeria tagowana realnym kodem). Reguła „BRAK ZDJĘCIA" działa TYLKO tu (Case X: część wariantów ma zdjęcia, część nie → brakujący = placeholder).
   // Karta ze wspólną galerią dla WSZYSTKICH wariantów (Case Y: mdd-ogi-bench/maro-*; ZASADA 60) = wariant bez własnego i tak dzieli wspólne → BEZ placeholderu (bez zmian).
   function _cardHasPerVariantImgs(data) {
@@ -712,6 +726,8 @@
   function heroBad(file, rola) { return HERO_BAD.test(String(rola || "").toLowerCase()) || HERO_BADNAME.test(heroBn(file)); }
   function heroSrc(data, v, cfg, isDef) {
     if (isDef && data.archetyp === "przechowywanie" && (v && (v.render || v.miniatura))) return cfg.imageBase + (v.render || v.miniatura);
+    // Dario 1127fix2 — SYSTEM MODUŁOWY (rodzina wieloelementowa, reguła 22.08/25.09): widok DOMYŚLNY = najładniejsza ARANŻ całej rodziny (zdjecie_glowne), nie packshot wariantu. Wyjątek od reguły „hero NIGDY aranż" (Dario 10.10/_hero_rule) — zawężony do typ==system_modulowy, zero wpływu na pozostałe karty.
+    if (data.typ === "system_modulowy" && isDef && data.zdjecie_glowne) return cfg.imageBase + data.zdjecie_glowne;
     if (isDef && data.zdjecie_glowne && !heroBad(data.zdjecie_glowne, heroRoleOf(data, data.zdjecie_glowne))) return cfg.imageBase + data.zdjecie_glowne;
     var l0 = v && v.zdjecia && Array.isArray(v.zdjecia.lista) && v.zdjecia.lista[0];
     if (l0 && !heroBad(l0, heroRoleOf(data, l0))) return cfg.imageBase + l0;
@@ -740,12 +756,37 @@
   // wariant BEZ własnych zdjęć → hero KARTY (wariant domyślny) + zdjęcia wspólne; NIGDY zdjęcia innego wariantu. Hero per wariant (heroSrc; isDef gatuje filtr wariantu i zdjecie_glowne).
   function galeriaWariantu(data, v, gimgs, cfg, isDef) {
     data = data || {}; cfg = cfg || { imageBase: "" };
+    // Dario 1127fix2 — SYSTEM MODUŁOWY: galeria kolekcji nie jest wiązana z packshotem wariantu domyślnego.
+    //   DOMYŚLNY widok = zdjecie_glowne (aranż) + wszystkie zdjęcia WSPÓLNE (aranż→packshot→detal), licznik 1/N.
+    //   KLIK wariantu = packshot wariantu (klatka 1) → rysunek wymiarowy wariantu (klatka 2) → cała galeria wspólna.
+    if (data.typ === "system_modulowy") {
+      var _k2 = String((v && v.kod) || "").toUpperCase();
+      var _wsp0 = _rolaSort((gimgs || []).filter(_imgWspolne)), _sw = {}, _wd = [];
+      _wsp0.forEach(function (x) { if (x && x.src && !_sw[x.src]) { _sw[x.src] = 1; _wd.push(x); } });
+      if (isDef) {
+        var _hero = heroSrc(data, v, cfg, true);
+        if (_hero) { _wd = _wd.filter(function (x) { return x.src !== _hero; }); _wd.unshift({ src: _hero, wariant: "", rola: "aranzacja" }); }
+        return _wd;
+      }
+      var _fr = [], _pk = varPackshot(data, v);
+      if (_pk) _fr.push({ src: cfg.imageBase + _pk, wariant: _k2, rola: "packshot" });
+      else if (_varSub(v)) { var _sm = cfg.imageBase + _varSub(v); _wd = _wd.filter(function (x) { return x.src !== _sm; }); _fr.push({ src: _sm, wariant: _k2, rola: "zastepcze", zastepcze: true }); }   // 1129g: brak wlasnego zdjecia -> zdjecie pogladowe z grupy + podpis
+      var _ry = v && v.rysunek_wymiarowy;
+      if (_ry && !/^(https?:)?\/\//.test(_ry)) _fr.push({ src: cfg.imageBase + _ry, wariant: _k2, rola: "rysunek" });
+      var _have = {}; _fr.forEach(function (f) { _have[f.src] = 1; });
+      _wd.forEach(function (x) { if (!_have[x.src]) _fr.push(x); });
+      return _fr.length ? _fr : _wd;
+    }
     // Dario 03.11d: wariant NIE-DOMYŚLNY bez własnego zdjęcia NA KARCIE Z per-wariant zdjęciami (Case X) → TYLKO zdjęcia WSPÓLNE kolekcji, BEZ prepend hero/zdjecie_glowne/cudzego wariantu.
     // Główny kadr = placeholder (klient); tu zwracamy same wspólne (deduped). Widok DOMYŚLNY = bez zmian; karta ze wspólną galerią (Case Y) = bez zmian (wariant dzieli wspólne).
     if (!isDef && !_varHasOwnImg(v, gimgs) && _cardHasPerVariantImgs(data)) {
       var _w = _rolaSort((gimgs || []).filter(_imgWspolne));
       var _ws = {}, _wo = [];
       _w.forEach(function (x) { if (x && x.src && !_ws[x.src]) { _ws[x.src] = 1; _wo.push(x); } });
+      // Dario 1127fix2: jawne zdjęcie zastępcze wariantu = pierwszy kadr (zamiast placeholderu), oznaczone `zastepcze` (podpis „Zdjęcie poglądowe").
+      // Gdy ten plik jest już w galerii wspólnej (uklad/aranz) — wyjmij go i wstaw na początek z flagą, by był głównym kadrem z podpisem (bez duplikatu).
+      var _sub = _varSub(v);
+      if (_sub) { var _ss = cfg.imageBase + _sub; _wo = _wo.filter(function (x) { return x.src !== _ss; }); _wo.unshift({ src: _ss, wariant: String((v && v.kod) || "").toUpperCase(), rola: "zastepcze", zastepcze: true }); }
       return _wo;
     }
     var base = pickVarImgs(gimgs, v && v.kod), heroV = v, heroDef = isDef;
@@ -775,6 +816,47 @@
     var pk = g.filter(function (gg) { return /packshot/.test(String(gg.rola || "").toLowerCase()); })[0] || g[0];
     return pk ? heroBn(pk.plik || pk.src) : null;
   }
+  /* ---------------- KAFEL WARIANTU = ZDJĘCIE + NAZWA (Dario 30.11, ZAD 1130c) ----------------
+     Obraz kafla: WŁASNY packshot wariantu → WŁASNY rysunek wymiarowy → nic. NIGDY zdjęcie innego wariantu:
+     `zdjecie_zastepcze` pomijane, plik użyty przez ≥2 warianty nie liczy się jako własne zdjęcie. */
+  var TILE_DRAW = /(wymiar|rysun|dimension|(^|[-_\/])rys([-_.]|$))|\.svg$/i;
+  function tileLocal(f) { return !!f && !/^(https?:)?\/\/|^data:/i.test(f); }
+  function tileCandidates(data, v) {
+    var out = [], add = function (f) { if (tileLocal(f) && !TILE_DRAW.test(f) && !heroBad(f, heroRoleOf(data, f)) && out.indexOf(heroBn(f)) < 0) out.push(heroBn(f)); };
+    add(varPackshot(data, v)); add(v && v.miniatura);
+    return out;
+  }
+  function tilePlan(data) {
+    var W = (data && data.warianty) || [], cand = W.map(function (v) { return tileCandidates(data, v); }), use = {};
+    cand.forEach(function (c) { c.forEach(function (f) { use[f] = (use[f] || 0) + 1; }); });
+    return W.map(function (v, i) {
+      var own = cand[i].filter(function (f) { return use[f] === 1; })[0];
+      if (own) return { file: own, kind: "foto" };
+      var d = [v.rysunek_wymiarowy, v.rysunek_katalogowy, TILE_DRAW.test(String(v.miniatura || "")) ? v.miniatura : null].filter(tileLocal)[0];
+      return d ? { file: d, kind: "rysunek", wspolne: cand[i].length > 0 } : { file: null, kind: null, wspolne: cand[i].length > 0 };
+    });
+  }
+  // plik miniatury kafla (~300 px webp, generator: tools/kafle/kafle.cjs); SVG = wektor, bez miniatury
+  function tileThumbName(f) { return /\.svg$/i.test(f) ? f : "_kafle/" + String(f).replace(/\//g, "__").replace(/\.[a-z0-9]+$/i, "") + ".webp"; }
+  // Nazwa ludzka WYŁĄCZNIE z pól karty: część nazwy po „—" → wyroznik → kafel_opis. Sam symbol / same liczby = brak nazwy (nie zgadujemy).
+  function tileName(v) {
+    var nazwa = String((v && v.nazwa) || "").trim(), parts = nazwa.split(/\s[—–]\s/);
+    var cand = [parts.length > 1 ? parts.slice(1).join(" — ") : "", String((v && v.wyroznik) || "").trim() !== nazwa ? v && v.wyroznik : "", v && v.kafel_opis];
+    for (var i = 0; i < cand.length; i++) {
+      var t = String(cand[i] || "").trim();
+      if (t && t.length <= 110 && !/\d\s*mm\b/.test(t) && /(^|[^A-Za-zÀ-ž])[a-ząćęłńóśźż]{4,}/.test(t)) return t.charAt(0).toUpperCase() + t.slice(1);
+    }
+    return "";
+  }
+  function tileHTML(data, v, i, t, cfg, vIdx) {
+    var name = tileName(v), src = cfg.imageBase + tileThumbName(t.file), full = cfg.imageBase + t.file;
+    var img = '<span class="pe-var-ph"><img class="pe-var-thumb' + (t.kind === "rysunek" ? " pe-var-draw" : "") + '" src="' + esc(src) + '" data-full="' + esc(full) + '" onerror="this.onerror=null;this.src=this.dataset.full" alt="' + esc((name ? name + ", " : "") + v.kod) + (t.kind === "rysunek" ? " (rysunek wymiarowy)" : "") + '" loading="lazy" decoding="async" width="300" height="300"></span>';
+    var sub = varSubtitle2(data, v), extra = String(v.kafel_opis || "").trim();
+    return '<button class="pe-var ' + (i === vIdx ? "active" : "") + '" data-i="' + i + '">' + img + (name ? '<span class="pe-var-name">' + esc(name) + "</span>" : "") + "<b>" + esc(v.kod) + "</b>"
+      + (extra && extra.toLowerCase() !== name.toLowerCase() ? '<small class="pe-var-opis">' + esc(extra) + "</small>" : "")
+      + (sub && String(sub).toLowerCase() !== name.toLowerCase() ? "<small>" + esc(sub) + "</small>" : "")
+      + ((isCenaOd(data) && lkPrice(data, v)) ? odKafel(data, lkPrice(data, v)) : "") + "</button>";
+  }
   // KAFEL wariantu (BARE nazwa): packshot wariantu → hero wspólny/karty (bez rysunku). NIGDY rysunek_wymiarowy (ten wyłącznie w zakładce Wymiary — Dario 10.10 ~12:20 wymaganie 1).
   function varThumbFile(data, x, isDef) {
     var p = varPackshot(data, x);
@@ -790,7 +872,7 @@
     const main = first ? `<img src="${esc(first.src)}" alt="${esc(v.nazwa)}">` : `<img alt="${esc(v.nazwa)}">`;
     const thumbs = ordered.map((x, k) => `<div class="pe-thumb ${k === 0 ? "active" : ""}" data-src="${esc(x.src)}" data-var="${esc(x.wariant)}"><img src="${esc(x.src)}" loading="lazy" alt=""></div>`).join("");
     const n = ordered.length;
-    return `<div class="pe-main"><a class="pe-main-link">${main}</a><button class="pe-arrow prev" aria-label="Poprzednie">‹</button><button class="pe-arrow next" aria-label="Następne">›</button><span class="pe-count">${n ? "1 / " + n : "1 / 1"}</span></div><div class="pe-thumbs">${thumbs}</div>`;
+    return `<div class="pe-main"><span class="pe-main-link">${main}</span><button class="pe-arrow prev" aria-label="Poprzednie">‹</button><button class="pe-arrow next" aria-label="Następne">›</button><span class="pe-count">${n ? "1 / " + n : "1 / 1"}</span></div><div class="pe-thumbs">${thumbs}</div>`;
   }
 
   /* ---------------- BODY (string, single source of truth dla SSG i przeglądarki) ---------------- */
@@ -815,19 +897,35 @@
   function lkAxis(data, os) { return (data.wzornik.osie || []).filter(function (o) { return o.os === os; })[0] || null; }
   function lkRalName(c) { return "RAL " + c; }
   function lkPl(n) { return Number(n).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, " "); }
+  // BLOKADA „odblokuj po sprawdzeniu" (Dario 30.11, ZAD 1130d): karta pokazuje ceny TYLKO gdy KAŻDA pozycja ma datę sprawdzenia BETI i cena_od_netto = netto. Parytet z _lib/ceny.cjs.
+  // Krzyżowa kontrola (ZAD 1130d2): nigdy dwie kolejne pozycje bez ceny z drugiego źródła; rozbieżność = cena ukryta.
+  function cenaUkryta(d) { return !!d && d.zgodne === "NIE"; }
+  function cenaPorownana(d) { return !!d && typeof d.cena === "number" && /^(pCon \(dane z \d{4}-\d{2}-\d{2}\)|portal)$/.test(String(d.zrodlo || "")); }
+  function cenySkontrolowane(C) {
+    if (C.k2 === true) return true;
+    var a = Object.keys(C.per_wariant || {}).map(function (k) { return (C.per_wariant[k] || {}).druga; });
+    (C.opcje || []).forEach(function (o) { (o.dotyczy || []).forEach(function (k) { a.push((o.druga || {})[k]); }); });
+    return a.some(cenaPorownana) && a.every(function (d, i) { return cenaPorownana(d) || i === 0 || cenaPorownana(a[i - 1]); });
+  }
+  function cenyOdblokowane(C) {
+    var pw = C && C.per_wariant; if (!pw) return false;
+    var k = Object.keys(pw).filter(function (x) { return !cenaUkryta((pw[x] || {}).druga); });
+    return k.length > 0 && cenySkontrolowane(C) && k.every(function (x) { var p = pw[x] || {};
+      return /^\d{4}-\d{2}-\d{2}$/.test(String(p.sprawdzone_przez_BETI || p.spr || "")) && (p.cena_od_netto == null || p.netto == null || p.cena_od_netto === p.netto); });
+  }
   // per-wariant cena z `_ceny` (preview) lub `ceny` (fallback). Zwraca null gdy brak danych → panel bez liczb.
   function lkPrice(data, v, nogi, front, wersja) {
     var C = data._ceny || data.ceny; if (!C || !C.per_wariant) return null;
-    var p = C.per_wariant[v.kod]; if (!p) return null;
+    var p = C.per_wariant[v.kod]; if (!p || cenaUkryta(p.druga) || !cenyOdblokowane(C)) return null;
     var h = nogi ? "1940" : "1800";
     // Dario 22.09 (#2): karty bez wariantu wysokości (SUS skrytkowe) mają płaskie `netto` — fallback gdy brak netto_<h>.
-    var netSteel = p["netto_" + h]; if (netSteel == null) netSteel = p.netto;
+    var netSteel = p["netto_" + h]; if (netSteel == null) netSteel = (p.netto != null ? p.netto : p.cena_od_netto);
     var netLx = p["netto_lx_" + h]; if (netLx == null) netLx = p.netto_lx;
     // A.10 (Dario 24.09): netto_lx = OSOBNA WERSJA (grubość blachy ST/LX), sterowana `wersja` — NIE frontem laminowanym (rozłączone).
     var net = (wersja === "lx" && netLx != null) ? netLx : netSteel;
     if (net == null) return null;
     var rab = (C.rabat_procent || 0) / 100;
-    return { net: net, brutto: net * 1.23, netRab: net * (1 - rab), bruttoRab: net * (1 - rab) * 1.23,
+    return { net: net, tkanina: p.tap === true || p.netto_tkanina != null, brutto: net * 1.23, netRab: net * (1 - rab), bruttoRab: net * (1 - rab) * 1.23,
       rabat: C.rabat_procent || 0, netSteel: netSteel, netLx: netLx, doplLx: (netLx != null && netSteel != null) ? (netLx - netSteel) : null,
       live: C.ceny_live === true, waluta: C.waluta || "PLN" };
   }
@@ -836,10 +934,55 @@
     return '<div class="r"><span>Cennikowa netto</span><span class="val">' + lkPl(price.net) + ' zł</span></div>'
       + '<div class="r"><span>Brutto (23%)</span><span class="val">' + lkPl(price.brutto) + ' zł</span></div>';
   }
+  // CENY „OD" (Dario 28.11, ZAD 1128ceny-profim) — opt-in `cena_format:"od"` (Profim): netto z cennika (tkanina gr. 0) + brutto 23% do grosza. Bez pola = panel jak dotąd (Malow bez zmian).
+  var CENA_OD_NOTA = "cena katalogowa, tkanina gr. 0; ostateczna zależy od tkaniny i opcji";
+  function isCenaOd(data) { return !!data && data.pokaz_cene === true && (data.cena_format === "od" || data.cena_format === "od_netto") && cenyOdblokowane(data._ceny || data.ceny); }
+  // „od_netto" (Dario 30.11, ZAD 1130b3, Volo): tylko netto = najniższa cena wariantu; dopisek o tkaninie tylko gdy wariant ma wersje z tapicerką (`netto_tkanina`).
+  var CENA_TK_NOTA = "cena zależy od konfiguracji i tkaniny";
+  function isCenaOdNetto(data) { return isCenaOd(data) && data.cena_format === "od_netto"; }
+  function odNettoLinia(net) { return '<span class="l">' + uiT("ceny.od", "od") + ' ' + odKwota(net) + ' ' + uiT("ceny.zl_netto", "zł netto") + '</span>'; }
+  function tkNota() { return uiT("ceny.zalezy", CENA_TK_NOTA); }
+  // Nagłówek karty = najtańszy wariant; dopisek, gdy którykolwiek wariant jest tapicerowany.
+  function odNettoNaglowek(data) {
+    var p = (data.warianty || []).map(function (x) { return lkPrice(data, x); }).filter(Boolean); if (!p.length) return "";
+    var tk = p.some(function (x) { return x.tkanina; });
+    return '<div class="pe-lk-price pe-lk-price--od"><div class="big">' + odNettoLinia(Math.min.apply(null, p.map(function (x) { return x.net; }))) + '</div>' + (tk ? '<small>' + tkNota() + '</small>' : '') + '</div>';
+  }
+  function odKafel(data, p) { return isCenaOdNetto(data) ? '<span class="pe-od">' + odNettoLinia(p.net) + (p.tkanina ? ' <span class="l">' + tkNota() + '</span>' : '') + '</span>' : odSpan(p.net); }
+  // Opcje płatne aktywnego wariantu (z `ceny.opcje` / `_ceny.opcje`) w zakładce „Dane techniczne".
+  function opcjePlatneHtml(data, v) {
+    var C = isCenaOdNetto(data) && (data._ceny || data.ceny); if (!C || !C.opcje || !v) return "";
+    var r = C.opcje.filter(function (o) { return (o.dotyczy || []).indexOf(v.kod) >= 0 && !cenaUkryta((o.druga || {})[v.kod]); });
+    if (!r.length || !lkPrice(data, v)) return "";
+    return '<div class="pe-vlabel pe-opcje-tyt">Opcje płatne (dopłata netto)</div><div class="pe-spec pe-opcje">' + r.map(function (o) {
+      return '<div class="r"><div class="sk">' + esc(o.nazwa + (o.kod ? " (" + o.kod + ")" : "")) + '</div><div class="sv"><span class="pe-od"><span class="l">+' + odKwota(o.netto) + ' zł netto</span></span></div></div>';
+    }).join("") + '</div>';
+  }
+  function odKwota(n) { return lkPl(n).replace(/,00$/, "").replace(/ /g, "\u00a0"); }
+  function odBrutto(n) { return lkPl(Math.round(n * 123) / 100).replace(/ /g, "\u00a0"); }
+  function odLinie(net) { return '<span class="l">od\u00a0' + odKwota(net) + '\u00a0zł\u00a0netto /</span> <span class="l">' + odBrutto(net) + '\u00a0zł\u00a0brutto</span>'; }
+  function odSpan(net) { return '<span class="pe-od">' + odLinie(net) + '</span>'; }
+  // Kafle grup „od": grupa = warianty[].klasa; cena = minimum netto w grupie (z danych, nie z tekstu); klik = najtańszy wariant grupy.
+  function grupyOdHTML(data, cfg) {
+    if (!isCenaOd(data) || (isCenaOdNetto(data) && !data.grupy_zdjecia)) return "";   // od_netto bez grupy_zdjecia (Volo): klasa wariantu to nie grupa modeli
+    var g = [], by = {};
+    (data.warianty || []).forEach(function (x, i) {
+      var p = x.klasa && lkPrice(data, x); if (!p) return;
+      var it = by[x.klasa]; if (!it) { it = by[x.klasa] = { nazwa: x.klasa, net: p.net, i: i }; g.push(it); }
+      else if (p.net < it.net) { it.net = p.net; it.i = i; }
+    });
+    if (!g.length) return "";
+    return '<section class="pe-grupy-od"><div class="pe-vlabel">Ceny grup elementów</div><div class="pe-grupy">' + g.map(function (it) {
+      var img = data.grupy_zdjecia && data.grupy_zdjecia[it.nazwa];
+      return '<button type="button" class="pe-grupa" data-i="' + it.i + '">' + (img ? '<img src="' + esc(cfg.imageBase + img) + '" alt="' + esc(data.kolekcja + " — " + it.nazwa) + '" loading="lazy" decoding="async">' : "") + '<b>' + esc(it.nazwa) + '</b>' + (isCenaOdNetto(data) ? '<span class="pe-od">' + odNettoLinia(it.net) + '</span>' : odSpan(it.net)) + '</button>';
+    }).join("") + '</div><p class="pe-od-nota">' + (isCenaOdNetto(data) ? tkNota() : CENA_OD_NOTA) + '</p></section>';
+  }
   function pricePanelHTML(data, v, opts) {
     if (!data || data.pokaz_cene !== true || !v) return "";
     var price = lkPrice(data, v, opts && opts.nogi, opts && opts.front, opts && opts.wersja);
     if (!price) return "";
+    if (isCenaOdNetto(data)) return odNettoNaglowek(data);
+    if (isCenaOd(data)) return '<div class="pe-lk-price pe-lk-price--od"><div class="big">' + odLinie(price.net) + '</div><small>' + CENA_OD_NOTA + '</small></div>';
     return '<div class="pe-lk-price pe-lk-price--flat">' + priceRowsHTML(price) + '</div>';
   }
   function lkWys(v, nogi) { var w = v.wysokosc || {}; return (nogi && w["1940"]) ? w["1940"] : (w["1800"] || w[Object.keys(w).filter(function (k) { return k !== "domyslna"; })[0]] || {}); }
@@ -1212,17 +1355,22 @@
     // FIX filtr (T2 12.09): nowe karty maja sciezka=[producenci,marka] -> _kat bralo marke jako "kategorie" (?kategoria=maro/mdd). kategorie[0] = poprawny slug (zgodny z filtrem katalogu); fallback na sciezka[ostatni] dla starych Profim/Bejot z kategorie[]=[].
     const _kat = (data.kategorie && data.kategorie.length) ? data.kategorie[0] : data.kategoria.sciezka[data.kategoria.sciezka.length - 1];
     const prodSlug = (data.producent || "").toLowerCase().replace(/\s+/g, "-");   // FIX prodSlug (T2 24.08): „Nowy Styl" → „nowy-styl" w URL (spacja w slugu = 404); no-op dla 1-wyrazowych
-    const catUrl = pref + "producenci/" + prodSlug + "/katalog/?kategoria=" + encodeURIComponent(_kat);
+    const catUrl = pref + "producenci/" + prodSlug + (data.hasCatalog === "hub" ? "/" : "/katalog/?kategoria=" + encodeURIComponent(_kat));   // 1129napr-S1: producent bez strony katalogu -> hub producenta
     // Z-A 14.08: karta z miniaturą (MDD) i >12 wariantów → blok wariantów full-width pod pe-top (siatka+scroll). Profim/Bejot (bez miniatury) NIETKNIĘTE.
     // DECYZJA DARIO 19.08: kafel wariantu (MDD) pokazuje miniaturę rysunku wymiarowego (rysunek_wymiarowy, SVG lazy) — nie sam tekst.
     // SCOPE = MDD (Profim/Bejot mają rysunek_wymiarowy, ale zostają NIETKNIĘTE per decyzja layoutu). hasThumb/manyVar → siatka-miniatur + scroll selektora dla Y=106.
     const isMdd = (data.producent || "").toUpperCase() === "MDD";
     const hasThumb = data.warianty.some(x => x.miniatura || (isMdd && x.rysunek_wymiarowy));
-    const manyVar = hasThumb && data.warianty.length > 12;
+    // 1130c: nowy kafel tylko gdy KAŻDY wariant ma własne zdjęcie albo własny rysunek (karta z lukami = kafel jak dotąd, lista luk w audycie)
+    const plan = tilePlan(data), fotoTiles = data.warianty.length > 1 && plan.every(t => t.file);
+    const manyVar = (hasThumb || fotoTiles) && data.warianty.length > 12;
     const oneVar = (data.warianty || []).length <= 1;   // kanon 24.09: 1 wariant = info, NIE selektor (bez „Wybierz wariant" i bez kafla-pickera)
     // Kafel wariantu = packshot (nie rysunek) — Dario 10.10 ~12:20 wymaganie 1; rysunek_wymiarowy wyłącznie w zakładce Wymiary. hasThumb bez zmian (MDD + miniatura) → zero flipu layoutu Profim/Bejot.
     const varCollapse = data.warianty.length > 6;   // NS-FIX B1: >6 wariantów = collapse do 6 + „Pokaż wszystkie (N)"
-    const variantsInner = `<div class="pe-variants${hasThumb ? " pe-variants-thumb" : ""} pe-variants-scroll${varCollapse ? " pe-collapsed" : ""}">${data.warianty.map((x, i) => { const th = x.miniatura || (isMdd ? varThumbFile(data, x, i === vIdx) : null); const img = th ? `<img class="pe-var-thumb" src="${cfg.imageBase + th}" alt="${esc(x.kod)}" loading="lazy" decoding="async">` : ""; return `<button class="pe-var ${i === vIdx ? "active" : ""}" data-i="${i}">${img}<b>${esc(x.kod)}</b>${(x.kafel_opis && String(x.kafel_opis).trim()) ? `<small class="pe-var-opis">${esc(String(x.kafel_opis).trim())}</small>` : ""}<small>${esc(varSubtitle2(data, x))}</small></button>`; }).join("")}</div>${varCollapse ? `<button class="pe-var-more" type="button">${esc(uiT("var.pokazWszystkie", "Pokaż wszystkie"))} (${data.warianty.length})</button>` : ""}`;
+    // Dario 1127fix2 — SYSTEM MODUŁOWY: kafel „Wybierz wariant" = rysunek wymiarowy symbolu (jednolity obraz dla WSZYSTKICH wariantów), nie packshot/ikonka. Wyjątek od reguły „kafel NIGDY rysunek" (Dario 10.10), zawężony do typ==system_modulowy. Klasa pe-variants-rys sterująca CSS (rysunek wypełnia ~75% kafla).
+    const isModul = data.typ === "system_modulowy";
+    const varThumbOf = (x, i) => isModul ? ((x.rysunek_wymiarowy && !/^(https?:)?\/\//.test(x.rysunek_wymiarowy)) ? x.rysunek_wymiarowy : (x.miniatura || varThumbFile(data, x, i === vIdx))) : (x.miniatura || (isMdd ? varThumbFile(data, x, i === vIdx) : null));
+    const variantsInner = `<div class="pe-variants${fotoTiles ? " pe-variants-foto" : (hasThumb ? " pe-variants-thumb" : "") + (isModul ? " pe-variants-rys" : "")} pe-variants-scroll${varCollapse ? " pe-collapsed" : ""}">${data.warianty.map((x, i) => { if (fotoTiles) return tileHTML(data, x, i, plan[i], cfg, vIdx); const th = varThumbOf(x, i); const img = th ? `<img class="pe-var-thumb" src="${cfg.imageBase + th}" alt="${esc(x.kod)}" loading="lazy" decoding="async">` : ""; return `<button class="pe-var ${i === vIdx ? "active" : ""}" data-i="${i}">${img}<b>${esc(x.kod)}</b>${(x.kafel_opis && String(x.kafel_opis).trim()) ? `<small class="pe-var-opis">${esc(String(x.kafel_opis).trim())}</small>` : ""}<small>${esc(varSubtitle2(data, x))}</small>${(isCenaOd(data) && lkPrice(data, x)) ? odSpan(lkPrice(data, x).net) : ""}</button>`; }).join("")}</div>${varCollapse ? `<button class="pe-var-more" type="button">${esc(uiT("var.pokazWszystkie", "Pokaż wszystkie"))} (${data.warianty.length})</button>` : ""}`;
     return `<div class="pe" data-gallery="${esc(cfg.gallery)}" data-tabs="${esc(cfg.tabs)}" data-bg="${esc(cfg.bg)}">
       <div class="pe-bg" aria-hidden="true">${cfg.bg === "sketch" ? SVG_SKETCH : ""}</div>
       <div class="pe-wrap">
@@ -1251,6 +1399,7 @@
             </div>
           </div>
         </section>
+        ${grupyOdHTML(data, cfg)}
         ${manyVar ? `<section class="pe-variants-wide"><div class="pe-vlabel">${esc(uiT("var.wybierz", "Wybierz wariant"))} (${data.warianty.length}):</div>${variantsInner}</section>` : ""}
         <section class="pe-tabs" id="sec-szczegoly"><div class="pe-tabs-inner">
           <div class="pe-tabnav">${tm.nav}</div>
@@ -1258,12 +1407,17 @@
         </div></section>
         ${(data.uzup && data.uzup.length) ? `<section class="pe-related pe-uzup-sec"><span class="lbl">${esc(uiT("rel.uzup", "Pasuje do / Uzupełnij"))}</span><div class="pe-uzup">${data.uzup.map(u => `<a class="pe-uzup-card" href="${esc(u.url)}"><span class="pe-uzup-img"><img src="${esc(cfg.imageBase + u.thumb)}" alt="${esc(u.kolekcja)}" loading="lazy"></span><span class="pe-uzup-t"><b>${esc(u.kolekcja)}</b><small>${esc(u.label)}</small></span></a>`).join("")}</div></section>` : ""}
         ${(data.kolekcja_reszta && data.kolekcja_reszta.length) ? `<section class="pe-related pe-rodzina-sec"><span class="lbl">${esc(uiT("rel.reszta", "Reszta kolekcji"))} ${esc(data.kolekcja)}</span><div class="pe-uzup">${data.kolekcja_reszta.map(u => `<a class="pe-uzup-card" href="${esc(u.url)}"><span class="pe-uzup-img">${u.thumb ? `<img src="${esc(cfg.imageBase + u.thumb)}" alt="${esc(u.kolekcja)}" loading="lazy">` : ""}</span><span class="pe-uzup-t"><b>${esc(u.kolekcja)}</b><small>${esc(u.label)}</small></span></a>`).join("")}</div></section>` : ""}
-        <section class="pe-related"><span class="lbl">${esc(uiT("rel.powiazane", "Powiązane"))}</span>${data.kolUrl ? `<a href="${esc(data.kolUrl)}">${esc(uiT("rel.cala_kolekcja", "Cała kolekcja"))} ${esc(data.kolekcja)} →</a>` : ""}${data.hasCatalog !== false ? `<a href="${esc(catUrl)}">${esc(uiT("rel.wiecej_kat", "Więcej z kategorii"))} ${esc(_catT(_nkSlug, data.kategoria.nazwa_kategorii))} — ${esc(data.producent)} →</a>` : ""}</section>
+${(() => {
+          // Dario 1127fix2: „Powiązane" renderuj TYLKO gdy ma choć jeden link (kolUrl albo katalog). Pusta sekcja (kolUrl brak + hasCatalog:false) = nie pokazuj gołej etykiety.
+          const _cala = data.kolUrl ? `<a href="${esc(data.kolUrl)}">${esc(uiT("rel.cala_kolekcja", "Cała kolekcja"))} ${esc(data.kolekcja)} →</a>` : "";
+          const _kat = data.hasCatalog !== false ? `<a href="${esc(catUrl)}">${esc(uiT("rel.wiecej_kat", "Więcej z kategorii"))} ${esc(_catT(_nkSlug, data.kategoria.nazwa_kategorii))} — ${esc(data.producent)} →</a>` : "";
+          return (_cala || _kat) ? `<section class="pe-related"><span class="lbl">${esc(uiT("rel.powiazane", "Powiązane"))}</span>${_cala}${_kat}</section>` : "";
+        })()}
         <!-- stopka: wspólny footer.js (slim) wstrzykiwany na końcu <body> -->
       </div>
       <nav class="pe-dots" aria-label="Nawigacja sekcji">
-        <a class="pe-dot active" data-t="sec-produkt" title="Produkt"></a>
-        <a class="pe-dot" data-t="sec-szczegoly" title="Szczegóły"></a>
+        <a class="pe-dot active" href="#sec-produkt" data-t="sec-produkt" title="Produkt"></a>
+        <a class="pe-dot" href="#sec-szczegoly" data-t="sec-szczegoly" title="Szczegóły"></a>
       </nav>
       <div class="pe-lb"><button class="x">✕</button><button class="a prev">‹</button><img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="><span class="pe-lb-color" hidden></span><button class="a next">›</button><span class="c"></span></div>
     </div>`;
@@ -1293,7 +1447,7 @@
 
     let mainImg = pe.querySelector(".pe-main img"); const mainEl = pe.querySelector(".pe-main"), thumbsEl = pe.querySelector(".pe-thumbs"), countEl = pe.querySelector(".pe-count");
     // Dario 03.11d: wariant bez własnego zdjęcia → główny kadr = placeholder „Zdjęcie wariantu wkrótce" (NIGDY hero/zdjecie_glowne/cudzy); galeria wspólna zostaje w thumbs niżej.
-    function ensureMainImg() { if (mainImg) return mainImg; let lk = mainEl.querySelector(".pe-main-link"); if (!lk) { lk = document.createElement("a"); lk.className = "pe-main-link"; mainEl.insertBefore(lk, mainEl.firstChild); } mainImg = document.createElement("img"); lk.appendChild(mainImg); return mainImg; }
+    function ensureMainImg() { if (mainImg) return mainImg; let lk = mainEl.querySelector(".pe-main-link"); if (!lk) { lk = document.createElement("span"); lk.className = "pe-main-link"; mainEl.insertBefore(lk, mainEl.firstChild); } mainImg = document.createElement("img"); lk.appendChild(mainImg); return mainImg; }
     function setMainPlaceholder(on) {
       let ph = mainEl.querySelector(".pe-main-ph");
       if (on) {
@@ -1307,17 +1461,20 @@
       }
     }
     function vk() { return String(v.kod || "").toUpperCase(); }
-    function actList() { return heroOrder(data, v, gimgs, cfg, vk() === _defKod); }
+    let _klikWar = false;   // 1129g: system modulowy - klik kafla (takze domyslnego) = zdjecie modulu, baner kolekcji tylko na wejsciu
+    function isDefV() { return vk() === _defKod && !(data.typ === "system_modulowy" && _klikWar); }
+    function actList() { return heroOrder(data, v, gimgs, cfg, isDefV()); }
     function markActive() { const s = images[curImg] && images[curImg].src; thumbsEl.querySelectorAll(".pe-thumb").forEach(t => t.classList.toggle("active", !!s && t.dataset.src === s)); }
-    function setImg(i) { if (!images.length) return; ensureMainImg(); setMainPlaceholder(false); curImg = (i + images.length) % images.length; mainImg.src = images[curImg].src; if (countEl) countEl.textContent = (curImg + 1) + " / " + images.length; markActive(); }
+    function setSubBadge(on) { let bd = mainEl.querySelector(".pe-sub-badge"); if (on) { if (!bd) { bd = document.createElement("span"); bd.className = "pe-sub-badge"; mainEl.appendChild(bd); } bd.textContent = (v && v.zdjecie_zastepcze_opis) || uiT("gallery.pogladowe", "Zdjęcie poglądowe"); bd.hidden = false; } else if (bd) { bd.hidden = true; } }
+    function setImg(i) { if (!images.length) return; ensureMainImg(); setMainPlaceholder(false); curImg = (i + images.length) % images.length; mainImg.src = images[curImg].src; setSubBadge(!!(images[curImg] && images[curImg].zastepcze)); if (countEl) countEl.textContent = (curImg + 1) + " / " + images.length; markActive(); }
     function buildThumbs() {
-      const all = heroOrder(data, v, gimgs, cfg, vk() === _defKod);
+      const all = heroOrder(data, v, gimgs, cfg, isDefV());
       thumbsEl.innerHTML = all.map(x => `<div class="pe-thumb" data-src="${x.src}" data-var="${esc(x.wariant)}"><img src="${x.src}" loading="lazy" alt=""></div>`).join("");
       thumbsEl.querySelectorAll(".pe-thumb").forEach(t => t.onclick = () => { const idx = images.findIndex(y => y.src === t.dataset.src); if (idx >= 0) setImg(idx); else { ensureMainImg(); setMainPlaceholder(false); mainImg.src = t.dataset.src; thumbsEl.querySelectorAll(".pe-thumb").forEach(z => z.classList.remove("active")); t.classList.add("active"); } });
       markActive();
     }
     var _cardPV = _cardHasPerVariantImgs(data);   // placeholder tylko na kartach z per-wariant zdjęciami (Case X); wspólna galeria (Case Y) = bez zmian
-    function refreshGallery() { images = actList(); buildThumbs(); const own = _varHasOwnImg(v, gimgs), isDefView = (vk() === _defKod); if (own || isDefView || !_cardPV) { setMainPlaceholder(false); setImg(0); } else { setMainPlaceholder(true); curImg = 0; if (countEl) countEl.textContent = ""; markActive(); } }
+    function refreshGallery() { images = actList(); buildThumbs(); const own = _varHasOwnImg(v, gimgs), isDefView = isDefV(), hasSub = !!_varSub(v); if (own || isDefView || !_cardPV || hasSub) { setMainPlaceholder(false); setImg(0); } else { setSubBadge(false); setMainPlaceholder(true); curImg = 0; if (countEl) countEl.textContent = ""; markActive(); } }
     // Jesli aktywny wariant nie ma zadnych obrazow w gimgs, dociagnij jego pliki przez wzorzec (probe). Fix 4.1 dla wariantow z pusta lista.
     function loadGallery() {
       const k = vk();
@@ -1402,7 +1559,7 @@
 
     // przełącznik wariantów
     pe.querySelectorAll(".pe-var").forEach(b => b.onclick = () => {
-      vIdx = +b.dataset.i; v = activeVariant(data, vIdx);
+      _klikWar = true; vIdx = +b.dataset.i; v = activeVariant(data, vIdx);
       pe.querySelectorAll(".pe-var").forEach(x => x.classList.toggle("active", x === b));
       var _h1 = pe.querySelector(".pe-h1"); if (_h1) _h1.textContent = data.h1 || v.nazwa;
       var _sub = pe.querySelector(".pe-sub"); if (_sub) _sub.innerHTML = esc(archLabel(data)) + segBadge(v);   // FIX T2 30.09 (handoff T6): brak .pe-sub (wariant bez segmentu) NIE wywraca handlera — cena/wyroznik przelaczaja sie dalej
@@ -1415,6 +1572,15 @@
       loadGallery();
       var _ps = pe.querySelector(".pe-price-slot"); if (_ps) _ps.innerHTML = pricePanelHTML(data, v);   // FIX T2 21.09: przelicz cene per wariant (bazowy archetyp)
       syncWybor();
+    });
+
+    // ZAD 1128ceny-profim: kafel grupy „od" = klik w najtańszy wariant grupy + przewinięcie do karty
+    pe.querySelectorAll(".pe-grupa").forEach(function (gb) {
+      gb.onclick = function () {
+        var t = pe.querySelector('.pe-var[data-i="' + gb.dataset.i + '"]'); if (!t) return;
+        t.click();
+        var top = pe.querySelector(".pe-top"); if (top && top.scrollIntoView) top.scrollIntoView({ behavior: "smooth", block: "start" });
+      };
     });
 
     // NS-FIX B1 (04.11c): „Pokaż wszystkie (N)" — rozwiń selektor wariantów (>6); bez wewn. scrolla
@@ -1438,7 +1604,7 @@
 
     // kropki nawigacji
     const dots = pe.querySelectorAll(".pe-dot");
-    dots.forEach(d => d.onclick = () => { const t = document.getElementById(d.dataset.t); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); });
+    dots.forEach(d => d.onclick = e => { e.preventDefault(); const t = document.getElementById(d.dataset.t); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); });
     if (typeof IntersectionObserver !== "undefined") {
       const secObs = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) dots.forEach(d => d.classList.toggle("active", d.dataset.t === en.target.id)); }), { rootMargin: "-45% 0px -45% 0px" });
       ["sec-produkt", "sec-szczegoly"].forEach(id => { const el = document.getElementById(id); if (el) secObs.observe(el); });
@@ -1601,6 +1767,6 @@
     (function probe(n) { const url = base + pattern.replace("{n}", n); const img = new Image(); img.onload = () => { urls.push(url); miss = 0; if (n < 200) probe(n + 1); else cb(urls); }; img.onerror = () => { miss++; if (miss < 2 && n < (from + 1)) probe(n + 1); else cb(urls); }; img.src = url; })(from || 1);
   }
 
-  global.ProductEngine = { mount, renderBody, headTags, buildTabs, computeHead, heroSrc, heroOrder, galeriaWariantu, getGalleryImgs, defVarIdx, varHasOwnImg: _varHasOwnImg, varThumbFile, version: "2.1-locker" };
+  global.ProductEngine = { mount, renderBody, headTags, buildTabs, computeHead, heroSrc, heroOrder, galeriaWariantu, getGalleryImgs, defVarIdx, varHasOwnImg: _varHasOwnImg, varThumbFile, tilePlan, tileName, tileThumbName, isLocker, version: "2.1-locker" };
   if (typeof module !== "undefined" && module.exports) module.exports = global.ProductEngine;
 })(typeof window !== "undefined" ? window : globalThis);

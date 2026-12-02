@@ -77,6 +77,9 @@ body.pe-body .pe-topbar{display:none}
 .pe-main-ph{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center;background:var(--bg-soft);color:color-mix(in srgb,var(--tx) 52%,transparent)}
 .pe-main-ph .pe-main-ph-ico{opacity:.6}
 .pe-main-ph p{margin:0;font-size:14px;line-height:1.35;letter-spacing:.01em;opacity:.85}
+/* Dario 1127fix2: podpis „Zdjęcie poglądowe" na kadrze zastępczym wariantu (WYJĄTEK 03.11d, tylko gdy wpisane zdjecie_zastepcze) */
+.pe-sub-badge{position:absolute;left:10px;bottom:10px;z-index:3;background:rgba(20,20,22,.72);color:#fff;max-width:calc(100% - 20px);font:500 11px/1.35 'DM Sans',system-ui,sans-serif;letter-spacing:.02em;padding:5px 9px;border-radius:5px;pointer-events:none;backdrop-filter:blur(2px)}
+.pe-sub-badge[hidden]{display:none}
 .pe-arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:3;
   width:44px;height:44px;border:0;border-radius:50%;cursor:pointer;
   background:color-mix(in srgb,var(--bg) 70%,transparent);color:var(--tx);
@@ -516,6 +519,8 @@ body.pe-body .pe-topbar{display:none}
 .pe-variants-thumb .pe-var b{font-size:14px}
 .pe-variants-thumb .pe-var small{font-size:11px}
 @media(max-width:760px){.pe-variants-thumb{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}}
+/* Dario 1127fix2 — SYSTEM MODUŁOWY: kafle = rysunki wymiarowe, jednolicie. Line-art SVG na białym z marginesem ~12% = wypełnia ~75% kafla, ten sam kadr dla wszystkich symboli. */
+.pe-variants-rys .pe-var-thumb{aspect-ratio:1/1;padding:12%;box-sizing:border-box;background:#fff}
 
 /* Z-A 14.08: MDD (miniatura) + >12 wariantów → blok wariantów full-width pod pe-top; siatka auto-fill + scroll ~4 rzędy. Karty bez miniatury (Profim/Bejot) nietknięte. */
 .pe-variants-wide{max-width:var(--maxw);margin:2px auto 6px;padding:0 var(--pad-x)}
@@ -523,7 +528,7 @@ body.pe-body .pe-topbar{display:none}
 .pe-variants-wide .pe-variants-thumb{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
 .pe-variants-scroll{padding-right:0}  /* NS-FIX B1 (04.11c): USUNIĘTO max-height:320/overflow-y:auto — koniec wewn. scrolla selektora; siatka rośnie z treścią (kafle wariantów w całości). */
 .pe-variants.pe-collapsed .pe-var:nth-child(n+7){display:none}  /* NS-FIX B1: >6 wariantów → pokaż pierwsze 6; reszta po „Pokaż wszystkie (N)" */
-.pe-var-more{display:inline-block;margin:0 0 12px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg-soft);color:var(--ink);cursor:pointer;font:inherit;font-size:13px;transition:border-color .2s}
+.pe-var-more{display:inline-block;margin:0 0 12px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg-soft);color:var(--tx);cursor:pointer;font:inherit;font-size:13px;transition:border-color .2s}
 .pe-var-more:hover{border-color:var(--gold)}
 .pe-vlabel-hint{opacity:.55;font-weight:400;font-size:.82em}
 @media(max-width:760px){.pe-variants-wide .pe-variants-thumb{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}}
@@ -712,3 +717,45 @@ body.pe-body .pe-topbar{display:none}
 
 /* ZAD3 (T2 02.11): linia wyjasnienia symbolu pod kodem wariantu, nad wymiarami */
 .pe-var-opis{display:block;opacity:.78;font-size:11.5px;line-height:1.3;margin-top:3px;color:var(--tx)}
+
+/* ---------- ZAD 1128ceny-profim: ceny „od" (opt-in cena_format:"od") — mobile first ---------- */
+.pe-od{display:block;margin-top:5px;font-size:11.5px;line-height:1.35;font-weight:600;color:var(--gold)}
+.pe-od .l{display:block;white-space:nowrap}
+.pe-lk-price--od .big{font-size:18px;line-height:1.4}
+.pe-lk-price--od .big .l{display:inline-block;white-space:nowrap}
+.pe-lk-price--od small{font-size:11.5px;opacity:.7;line-height:1.4}
+.pe-grupy-od{margin:18px 0 6px}
+.pe-grupy{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}
+.pe-grupa{display:flex;flex-direction:column;align-items:stretch;text-align:center;padding:8px 6px;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;font:inherit;cursor:pointer;min-width:0}
+.pe-grupa:hover,.pe-grupa:focus-visible{border-color:var(--gold)}
+.pe-grupa img{width:100%;aspect-ratio:4/3;object-fit:contain;background:#fff;border-radius:6px;margin-bottom:6px}
+.pe-grupa b{font-size:13.5px}
+.pe-od-nota{font-size:11.5px;opacity:.7;margin:8px 0 0}
+@media(min-width:700px){.pe-grupy{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:1200px){.pe-grupy{grid-template-columns:repeat(7,minmax(0,1fr))}}
+/* 1130a Wall In: zaznaczony kafel w jasnym motywie - kontrast WCAG AA (bylo: zloty + opacity .6). Ciemny motyw bez zmian. */
+html[data-theme="light"] .pe-variants-rys .pe-var.active,html[data-theme="light"] .pe-variants-rys .pe-var.active *{color:#5E4719;opacity:1}
+/* 1130a FAQ: otwarta pozycja pokazuje minus zamiast plusa */
+.pe-faq-item[open]>summary>span[aria-hidden]{font-size:0}
+.pe-faq-item[open]>summary>span[aria-hidden]::after{content:"−";font-size:17px}
+
+/* 1130c (Dario 30.11): kafel wariantu = zdjęcie + nazwa + kod + wymiar. Jeden komponent dla wszystkich kart. */
+.pe-variants.pe-variants-foto{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:10px;align-items:stretch}
+.pe-variants-wide .pe-variants.pe-variants-foto{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.pe-variants-foto .pe-var{flex:none;min-width:0;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:center;padding:8px;color:var(--tx);overflow-wrap:anywhere}
+.pe-variants-foto .pe-var-ph{display:block;width:100%;aspect-ratio:1/1;background:#fff;border-radius:6px;overflow:hidden;margin-bottom:8px}
+.pe-variants-foto .pe-var-thumb{display:block;width:100%;height:100%;object-fit:contain;padding:6%;box-sizing:border-box;margin:0}
+.pe-variants-foto .pe-var-thumb.pe-var-draw{padding:10%}
+.pe-variants-foto .pe-var-name{display:block;font-size:13px;line-height:1.35;font-weight:600;margin-bottom:4px}
+.pe-variants-foto .pe-var b{font-size:12px;font-weight:600;letter-spacing:.03em}
+.pe-variants-foto .pe-var .pe-var-name+b{font-size:11.5px;font-weight:400}
+.pe-variants-foto .pe-var small{opacity:1;font-size:11px;line-height:1.35;margin-top:3px}
+.pe-variants-foto .pe-var.active,html[data-theme="light"] .pe-variants-foto .pe-var.active{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold);background:transparent;color:var(--tx)}
+html .pe-variants-foto .pe-var.active *{color:var(--tx);opacity:1}
+.pe-variants-foto .pe-var:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.pe-variants.pe-variants-foto.pe-collapsed .pe-var:nth-child(n+7){display:none}
+@media(max-width:760px){.pe-variants.pe-variants-foto,.pe-variants-wide .pe-variants.pe-variants-foto{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Volo „od_netto" (ZAD 1130b3): dopisek pod ceną kafla mniejszy; opcje płatne w danych technicznych */
+.pe-var .pe-od .l + .l{font-weight:500;font-size:10.5px;white-space:normal}
+.pe-opcje-tyt{margin-top:18px}
+.pe-opcje .pe-od{margin:0}
